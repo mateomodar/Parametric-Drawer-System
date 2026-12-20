@@ -1,0 +1,1 @@
+{"name":"drawer-organizer","private":true,"type":"module","scripts":{"start":"npx serve .","test":"node test/run.mjs"},"devDependencies":{"three":"0.170.0"}}

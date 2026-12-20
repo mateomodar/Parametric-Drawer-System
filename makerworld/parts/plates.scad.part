@@ -1,0 +1,29 @@
+
+// ---------- MakerWorld plates ----------
+// MakerWorld turns every mw_plate_N() module into one plate of the 3MF
+// and drops the empty ones. 24 plates is the upper limit here.
+module mw_plate_1() { plate(0); }
+module mw_plate_2() { plate(1); }
+module mw_plate_3() { plate(2); }
+module mw_plate_4() { plate(3); }
+module mw_plate_5() { plate(4); }
+module mw_plate_6() { plate(5); }
+module mw_plate_7() { plate(6); }
+module mw_plate_8() { plate(7); }
+module mw_plate_9() { plate(8); }
+module mw_plate_10() { plate(9); }
+module mw_plate_11() { plate(10); }
+module mw_plate_12() { plate(11); }
+module mw_plate_13() { plate(12); }
+module mw_plate_14() { plate(13); }
+module mw_plate_15() { plate(14); }
+module mw_plate_16() { plate(15); }
+module mw_plate_17() { plate(16); }
+module mw_plate_18() { plate(17); }
+module mw_plate_19() { plate(18); }
+module mw_plate_20() { plate(19); }
+module mw_plate_21() { plate(20); }
+module mw_plate_22() { plate(21); }
+module mw_plate_23() { plate(22); }
+module mw_plate_24() { plate(23); }
+module mw_assembly_view() { assembled(); }

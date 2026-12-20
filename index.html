@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawer organizer designer</title>
+<meta name="claude:search" content="A tool for designing a 3D printable drawer organizer. You enter the drawer size, add and split boxes on a plan from above, choose wall angle, corner radius and corner connectors, see the result in 3D and download 3MF or STL files. It also gives the text codes for the matching MakerWorld OpenSCAD model. Toolbox red header, plan on the left, 3D preview on the right.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <h1>Drawer organizer designer</h1>
+  <div class="row">
+    <label class="inline" for="preset">Start from <select id="preset"></select></label>
+    <button id="undo">Undo</button><button id="redo">Redo</button>
+  </div>
+</header>
+
+<section id="bar" aria-live="polite"></section>
+
+<main>
+  <section id="planbox" aria-label="Plan of the drawer, seen from above"><svg id="plan"></svg></section>
+  <section id="viewbox" aria-label="3D preview"><canvas id="view"></canvas><button id="lift" aria-pressed="false">Lift connectors</button><p id="viewnote">Loading 3D preview</p></section>
+</main>
+
+<form id="settings" onsubmit="return false">
+  <fieldset><legend>Drawer</legend>
+    <label for="width">Inside width<span><input id="width" type="number" min="50" max="1200" step="0.5"> mm</span></label>
+    <label for="depth">Inside depth<span><input id="depth" type="number" min="50" max="1200" step="0.5"> mm</span></label>
+    <label for="clearance">Play in the drawer<span><input id="clearance" type="number" min="0" max="10" step="0.1"> mm</span></label>
+    <label for="style">Build as<select id="style"><option value="boxes">Loose boxes</option><option value="tray">One-piece tray</option></select></label>
+  </fieldset>
+  <fieldset><legend>Boxes</legend>
+    <label for="height">Height<span><input id="height" type="number" min="8" max="250" step="0.5"> mm</span></label>
+    <input class="slide" id="heightSlide" data-for="height" type="range" min="8" max="250" step="0.5" aria-label="Height">
+    <label for="wall">Wall thickness<span><input id="wall" type="number" min="1" max="5" step="0.1"> mm</span></label>
+    <input class="slide" id="wallSlide" data-for="wall" type="range" min="1" max="5" step="0.1" aria-label="Wall thickness">
+    <label for="radius">Corner radius<span><input id="radius" type="number" min="0" max="60" step="0.5"> mm</span></label>
+    <input class="slide" id="radiusSlide" data-for="radius" type="range" min="0" max="60" step="0.5" aria-label="Corner radius">
+    <label for="angle">Wall angle<span><input id="angle" type="number" min="0" max="15" step="0.5"> °</span></label>
+    <input class="slide" id="angleSlide" data-for="angle" type="range" min="0" max="15" step="0.5" aria-label="Wall angle">
+  </fieldset>
+  <fieldset><legend>Connectors</legend>
+    <label for="connectors">Type<select id="connectors"><option value="flush">Level with the rim</option><option value="top">On top of the rim</option><option value="off">None</option></select></label>
+    <label for="grip">Clip depth<span><input id="grip" type="number" min="3" max="30" step="0.5"> mm</span></label>
+    <label for="play">Clip play<span><input id="play" type="number" min="0" max="0.5" step="0.05"> mm</span></label>
+    <label for="color2">Connector color<input id="color2" type="color"></label>
+  </fieldset>
+  <fieldset><legend>Details and printer</legend>
+    <label for="floor">Floor<span><input id="floor" type="number" min="0.4" max="5" step="0.1"> mm</span></label>
+    <label for="fillet">Floor rounding<span><input id="fillet" type="number" min="0" max="15" step="0.5"> mm</span></label>
+    <label for="gap">Gap between boxes<span><input id="gap" type="number" min="0" max="3" step="0.1"> mm</span></label>
+    <label for="bedW">Print bed<span><input id="bedW" type="number" min="100" max="500" aria-label="Bed width"> × <input id="bedD" type="number" min="100" max="500" aria-label="Bed depth"> mm</span></label>
+    <label for="color">Box color<input id="color" type="color"></label>
+  </fieldset>
+</form>
+
+<section id="out">
+  <div>
+    <h2 id="sum"></h2>
+    <p id="warn" role="status"></p>
+    <div class="row"><button class="main" id="get3mf">Download 3MF</button><button id="getstl">Download STL files</button></div>
+    <p id="said" role="status"></p>
+    <ul id="parts"></ul>
+  </div>
+  <div>
+    <h2>Use it on MakerWorld</h2>
+    <p>Choose “Custom map” in the customizer, set the same drawer, box and connector values, then paste these three texts.</p>
+    <label for="map">Map<span><input id="map" spellcheck="false" autocomplete="off"><button type="button" data-copy="map">Copy</button></span></label>
+    <label for="columns">Columns<span><input id="columns" spellcheck="false" autocomplete="off"><button type="button" data-copy="columns">Copy</button></span></label>
+    <label for="rows">Rows<span><input id="rows" spellcheck="false" autocomplete="off"><button type="button" data-copy="rows">Copy</button></span></label>
+    <p id="codenote">You can also edit them here and press Enter to load a layout.</p>
+  </div>
+</section>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

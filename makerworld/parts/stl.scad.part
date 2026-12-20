@@ -1,0 +1,9 @@
+
+// ---------- Output ----------
+if (show == "Assembled") assembled();
+else if (show == "Laid out for printing")
+    for (p = [0 : last_plate]) translate([p * (bed_width + 20), 0]) plate(p);
+else if (tray_mode) tray();
+else if (show == "All connectors") for (p = [box_plates : 1 : last_plate]) translate([(p - box_plates) * (bed_width + 20), 0]) plate(p);
+else if (box_number <= len(boxes)) single(box_number - 1);
+else echo(str("There are only ", len(boxes), " boxes"));

@@ -1,0 +1,6 @@
+
+/* [Output] */
+// What to show and export
+show = "Laid out for printing"; // [Assembled, Laid out for printing, One box, All connectors]
+// One box only: number of the box, counted from the back left
+box_number = 1; // [1:1:144]
