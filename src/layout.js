@@ -226,6 +226,10 @@ export function fromText(s0, t) {
 }
 export const PRESETS = [
   ['Desk drawer', 'AAEGJ/BBEGJ/CCFHK/DDFIL', '', ''],
+  // a fifth entry sets the drawer and box values as well
+  ['Luna', 'AAABCD/AAABCC/EFGHIJ/EFGHKL', '79,79,80.8,120.1,120.1,120.1', '1,1,1,1', {
+    width: 600, depth: 470, height: 75, clearance: 1, style: 'boxes', wall: 2, floor: 1.6, radius: 15, angle: 4, fillet: 3, gap: 0.5,
+    connectors: 'flush', grip: 8, play: 0.15, bedW: 256, bedD: 256, color: '#000000', color2: '#3A3D42' }],
   ['Mixed sizes with an L', 'ABDDE/ACDDE/FFGGH/FIGGH/JJKLH/JJKLH', '100,100,50,50,100', '50,50,50,50,50,50'],
   ['Even grid', 'ABCD/EFGH/IJKL', '', ''],
   ['Cutlery', 'ABCDE/ABCDE/FFFFE', '1,1,1,1,1.2', '1,1.6,1'],

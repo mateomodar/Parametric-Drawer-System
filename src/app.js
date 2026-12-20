@@ -17,7 +17,7 @@ let sel = null;   // {box: id} | {square: [r, c]} | {axis, i}
 let joining = false, past = [], future = [];
 
 // ---------- State ----------
-const preset = (p) => L.fromText({ ...L.DEFAULTS, ...(state && { ...state }), cols: [], rows: [], map: [] }, { map: p[1], columns: p[2], rows: p[3] });
+const preset = (p) => L.fromText({ ...L.DEFAULTS, ...(state && { ...state }), ...p[4], cols: [], rows: [], map: [] }, { map: p[1], columns: p[2], rows: p[3] });
 function load() {
   for (const read of [() => decodeURIComponent(location.hash.slice(1)), () => localStorage.getItem(KEY)]) {
     try { const j = JSON.parse(read()); return unpack(j); } catch { /* nothing saved */ }
