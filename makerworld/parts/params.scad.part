@@ -1,57 +1,73 @@
+/* [Start here] */
+// Whole drawer, or four small corners with one connector to check the fit on your printer first
+make = "Whole drawer"; // [Whole drawer, Connector test]
+// Your printer. Larger printers: choose the biggest one that fits
+printer = "256 mm (A1, P1, P2S, X1)"; // [180 mm (A1 mini), 256 mm (A1, P1, P2S, X1), 320 mm (H2 series)]
+// Optional: a code from the Drawer organizer designer. It replaces drawer, layout, boxes and connectors below
+design_code = "";
+
 /* [Drawer] */
-// Inside width of the drawer, left to right (mm)
+// Inside width, left to right (mm)
 drawer_width = 376; // [50:0.5:1200]
-// Inside depth of the drawer, front to back (mm)
+// Inside depth, front to back (mm)
 drawer_depth = 301; // [50:0.5:1200]
-// Total play between organizer and drawer (mm)
-clearance = 1; // [0:0.1:10]
-
-/* [Layout] */
-// Where the layout comes from
-layout = "Custom map"; // [Custom map, Simple grid, Mixed sizes, L-shape with corner box, Cutlery, Small parts]
-// Simple grid only: number of columns
-grid_columns = 4; // [1:1:12]
-// Simple grid only: number of rows
-grid_rows = 3; // [1:1:12]
-// Custom map: same letter = same box, / starts the next row (back to front), . leaves a gap
-map = "AAEGJ/BBEGJ/CCFHK/DDFIL";
-// Custom map: column widths. Use mm or ratios, * shares what is left, empty = all equal
-columns = "";
-// Custom map: row depths, back to front. Same rules as the columns
-rows = "";
-
-/* [Boxes] */
-// Loose boxes print one by one. A tray is one piece and must fit your printer
-style = "Loose boxes"; // [Loose boxes, One-piece tray]
 // Height of the boxes (mm)
 box_height = 50; // [8:0.5:250]
+
+/* [Layout] */
+// Pick a layout. It is stretched to fit your drawer
+layout = "Desk drawer"; // [Desk drawer, Even grid, Mixed sizes, L-shape with corner box, Cutlery, Small parts, Draw with letters]
+// Even grid: number of columns
+grid_columns = 4; // [1:1:12]
+// Even grid: number of rows
+grid_rows = 3; // [1:1:12]
+
+/* [Draw with letters] */
+// Back of the drawer. Same letter = same box, any shape. A dot leaves a gap. Empty rows are ignored
+row_1 = "AAEGJ";
+row_2 = "BBEGJ";
+row_3 = "CCFHK";
+row_4 = "DDFIL";
+row_5 = "";
+row_6 = "";
+row_7 = "";
+// Front of the drawer
+row_8 = "";
+// Column widths, for example 100,50,* in mm (* takes the rest) or 2,1,1 as ratios. Empty = all equal
+column_widths = "";
+// Row depths from back to front, written the same way
+row_depths = "";
+
+/* [Boxes] */
 // Wall thickness (mm)
 wall = 2; // [1:0.1:5]
 // Corner radius, the connectors follow it (mm)
 corner_radius = 15; // [0:0.5:60]
 // Wall angle: 0 is upright, more makes the boxes narrower at the bottom (degrees)
 wall_angle = 4; // [0:0.5:15]
-// Floor thickness (mm)
-floor_thickness = 1.6; // [0.4:0.1:5]
-// Rounding between floor and wall, makes small parts easy to pick up (mm)
-floor_rounding = 3; // [0:0.5:15]
-// Gap between neighbouring boxes (mm)
-gap = 0.5; // [0:0.1:3]
+// Loose boxes print one by one. A tray is one piece and must fit your printer
+style = "Loose boxes"; // [Loose boxes, One-piece tray]
 // Box color
 box_color = "#D9DADC"; // color
 
 /* [Connectors] */
-// Clips where box corners meet. Level: sits in the rim. On top: boxes stay plain
+// Clips that hold the boxes together where their corners meet
 connectors = "Level with the rim"; // [Level with the rim, On top of the rim, None]
-// How far the clips reach down (mm)
-connector_depth = 8; // [3:0.5:30]
-// Play of the clips. Smaller holds tighter (mm)
+// Play of the clips, in total for both sides of the wall: more if too tight, less if too loose (mm)
 connector_fit = 0.15; // [0:0.05:0.5]
+// Snap bead on the clips that clicks into a groove in the wall. 0 = no snap (mm)
+snap = 0.3; // [0:0.05:0.6]
 // Connector color
 connector_color = "#3A3D42"; // color
 
-/* [Printer] */
-// Usable width of the print bed (mm)
-bed_width = 240; // [100:1:500]
-// Usable depth of the print bed (mm)
-bed_depth = 235; // [100:1:500]
+/* [Fine tuning] */
+// Total play between organizer and drawer (mm)
+clearance = 1; // [0:0.1:10]
+// Gap between neighbouring boxes. 0: they touch at the rim (mm)
+gap = 0; // [0:0.1:3]
+// Floor thickness (mm)
+floor_thickness = 1.6; // [0.4:0.1:5]
+// Rounding between floor and wall (mm)
+floor_rounding = 3; // [0:0.5:15]
+// How far the clips reach down (mm)
+connector_depth = 8; // [3:0.5:30]

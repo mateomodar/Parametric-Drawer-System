@@ -149,6 +149,14 @@ function hollow(m, loops, X, Y, L, floor, first) {
   m.cap(prev, true);
   return top;
 }
+// A closed body through rows of [z, extra, shape height]: at height z it has the outline the
+// walls have at `shape height` (default z), `extra` mm inside the outer face
+function stack(loops, X, Y, L, rows) {
+  const m = new Mesh(); let prev = null;
+  for (const [z, extra, at = z] of rows) { const rings = loops.map((l) => m.ring(level(l, X, Y, L, at, extra), z)); prev ? rings.forEach((r, i) => m.strip(prev[i], r)) : m.cap(rings, false); prev = rings; }
+  m.cap(prev, true);
+  return m;
+}
 // A closed block between two heights; above the rim it goes straight up
 function block(loops, X, Y, L, extra, z0, z1) {
   const m = new Mesh(), zs = [z0, ...(z1 > L.H && z0 < L.H ? [L.H] : []), z1];
@@ -183,9 +191,12 @@ export function junctions(s, L = limits(s)) {
   return out;
 }
 export function connectorSize(s, L = limits(s)) {
-  const lip = 1.6, cap = 1.6, reach = L.edge + L.thick + s.play + lip + 4;
+  const lip = 1.6, cap = 1.6, reach = L.edge + L.thick + s.play / 2 + lip + 4;
   const grip = Math.max(1, Math.min(s.grip, L.H - s.floor - L.F - cap - 1));
-  return { lip, cap, grip, radius: Math.min(L.least / 2 - Math.max(0.5, s.play), Math.max(L.R + L.edge + 1, reach)) };
+  // heights: top of the cap, its underside, the tips of the clipsand the snap bead
+  const top = s.connectors === 'top' ? L.H + cap : L.H, under = top - cap, low = under - grip;
+  const snap = Math.max(0, Math.min(s.snap ?? 0, lip - 0.6, grip / 4)), b0 = low + 0.5, b1 = b0 + 0.6 + 2 * snap;
+  return { lip, cap, grip, top, under, low, snap, b0, b1, radius: Math.min(L.least / 2 - Math.max(0.5, s.play / 2), Math.max(L.R + L.edge + 1, reach)) };
 }
 // The library's objects live outside the browser's memory management: keep() notes each one, build() frees them
 let kept = [];
@@ -207,20 +218,46 @@ function connector(wasm, s, L, kind) {
   const { Manifold, CrossSection } = wasm, C = connectorSize(s, L), big = 4 * (C.radius + L.R) + 2 * L.slope * L.H, P = [-big, 0, big];
   const q = [...kind].map(Number), at = (r, c) => q[r === 1 ? c : 3 - c]; // row 1 is the front
   const ids = [...new Set(q.filter(Boolean))], of = (id) => trace((r, c) => at(r, c) === id, 2, 2, false);
-  const top = s.connectors === 'flush' ? L.H : L.H + C.cap, under = top - C.cap, low = under - C.grip, up = L.H + 5;
-  const all = (extra, a, b) => keep(Manifold.union(ids.map((id) => toSolid(wasm, block(of(id), P, P, L, extra, a, b)))));
+  const { top, under, low, snap: S, b0, b1 } = C, up = L.H + 5;
+  const all = (rows) => keep(Manifold.union(ids.map((id) => toSolid(wasm, stack(of(id), P, P, L, rows)))));
   let disc = keep(CrossSection.circle(C.radius, 96));
   q.forEach((v, k) => { if (!v) { const [x, y] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k], e = L.edge; // stay off the drawer wall
     disc = keep(disc.subtract(keep(keep(CrossSection.square([big, big])).translate([x < 0 ? -big + e : -e, y < 0 ? -big + e : -e])))); } });
   const column = (a, b) => keep(keep(disc.extrude(b - a)).translate([0, 0, a]));
-  const outer = L.thick + s.play, inner = outer + C.lip, deep = low - 1;
-  const inside = all(inner, deep, up);
-  // the filling between the rounded corners, without hair-thin ends
-  const solids = keep(CrossSection.union(ids.flatMap((id) => of(id).map((l) => keep(new CrossSection([level(l, P, P, L, L.H, -s.play)]))))));
-  const gapShape = keep(keep(keep(disc.subtract(solids)).offset(-0.4, 'Round')).offset(0.4, 'Round', 2, 24));
-  const bits = [keep(column(under, top).subtract(inside)), keep(keep(column(low, under + 0.2).intersect(all(outer, deep, up))).subtract(inside))];
-  if (!gapShape.isEmpty()) bits.push(keep(keep(gapShape.extrude(C.grip + 0.2)).translate([0, 0, low])));
+  const half = s.play / 2, outer = L.thick + half, inner = outer + C.lip, deep = low - 1; // play is the total of both sides
+  const inside = all([[deep, inner], [L.H, inner], [up, inner]]);
+  // clips: they follow the slanted inside of the wall; the snap bead bulges towards the wall near the tip
+  const bead = S > 0 ? [[b0, outer], [b0 + S, outer - S], [b1 - S, outer - S], [b1, outer]] : [];
+  let clips = keep(keep(column(low, under + 0.2).intersect(all([[deep, outer], ...bead, [L.H, outer], [up, outer]]))).subtract(inside));
+  // the filling between the rounded corners. It follows the slant of the outside of the walls,
+  // so both sides of the slot are parallel to the wall
+  const solids = keep(CrossSection.union(ids.flatMap((id) => of(id).map((l) => keep(new CrossSection([level(l, P, P, L, L.H, -half)]))))));
+  const pocket = keep(keep(keep(keep(disc.subtract(solids)).offset(-0.4, 'Round')).offset(0.4, 'Round', 2, 24)).offset(L.slope * (L.H - low) + 0.01, 'Round', 2, 24));
+  const filler = keep(keep(column(low, under + 0.2).subtract(all([[deep, -half], [L.H, -half], [up, -half]]))).intersect(keep(keep(pocket.extrude(under - low + 2)).translate([0, 0, low - 1]))));
+  const bits = [keep(column(under, top).subtract(inside)), clips];
+  if (!filler.isEmpty()) bits.push(filler);
   return toMesh(keep(Manifold.union(bits)));
+}
+// Where a box gets connector features: every outside corner, so that boxes of the same size are the same
+// part wherever they stand, and every connector that touches its straight sides
+function features(s, loops, joints, id) {
+  if (s.style === 'tray' || s.connectors === 'off') return [];
+  const out = new Map();
+  for (const l of loops) for (const p of l) if (p.convex) out.set(p.x + ',' + p.y, [p.x, p.y]);
+  for (const j of joints) if (j.boxes.includes(id)) out.set(j.x + ',' + j.y, [j.x, j.y]);
+  return [...out.values()];
+}
+// Snap groove and rim seat at each feature point
+function fit(wasm, s, L, C, box, loops, X, Y, points) {
+  const { Manifold } = wasm, near = (r, z0, z1) => keep(Manifold.union(points.map(([x, y]) => keep(keep(Manifold.cylinder(z1 - z0, r, r, 96)).translate([X[x], Y[y], z0])))));
+  const reach = C.radius + 1, S = C.snap, solid = (rows) => toSolid(wasm, stack(loops, X, Y, L, rows));
+  let b = toSolid(wasm, box);
+  if (S > 0) {
+    const g0 = C.b0 - s.play / 2, g1 = C.b1 + s.play / 2, t = L.thick;
+    b = keep(b.subtract(keep(solid([[g0, t], [g0 + S, t - S], [g1 - S, t - S], [g1, t]]).intersect(near(reach, g0 - 1, g1 + 1)))));
+  }
+  if (s.connectors === 'flush') b = keep(b.subtract(near(C.radius + s.play / 2, L.H - C.cap, L.H + 5)));
+  return toMesh(b);
 }
 
 // The same text for the same box, whichever way round it stands in the drawer
@@ -262,14 +299,10 @@ function make(s, wasm) {
       const low = loops.map((l) => m.ring(level(l, X, Y, L, 0, 0), 0)), high = loops.map((l) => m.ring(level(l, X, Y, L, s.height, 0), s.height));
       m.cap(low, false); low.forEach((r, i) => m.strip(r, high[i]));
       hollow(m, loops, X, Y, L, s.floor, high);
-      // seats in the rim, so the connectors end level with it
-      const seats = s.connectors === 'flush' ? joints.filter((j) => j.boxes.includes(id)) : [];
-      if (seats.length) {
-        const cut = keep(wasm.Manifold.union(seats.map((j) => keep(keep(wasm.Manifold.cylinder(5, C.radius + s.play, C.radius + s.play, 96)).translate([X[j.x], Y[j.y], s.height - C.cap])))));
-        m = toMesh(keep(toSolid(wasm, m).subtract(cut)));
-      }
+      const seats = wasm ? features(s, loops, joints, id) : [];
+      if (seats.length) m = fit(wasm, s, L, C, m, loops, X, Y, seats);
       parts.push({ id, mesh: m, rect: loops.length === 1 && loops[0].length === 4,
-        key: shapeKey(loops.flat().map((p) => [X[p.x], Y[p.y]]), seats.map((j) => [X[j.x], Y[j.y]])) });
+        key: shapeKey(loops.flat().map((p) => [X[p.x], Y[p.y]]), seats.map(([x, y]) => [X[x], Y[y]])) });
     }
   }
   const made = {};

@@ -14,7 +14,7 @@ let junk = []; const keep = (o) => { junk.push(o); return o; };
 const solid = (m) => keep(new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties: Float32Array.from(m.v.flat()), triVerts: Uint32Array.from(m.t.flat()) })));
 let meshes = 0, links = 0, worst = 0;
 for (let run = 0; run < (process.argv[2] ?? 400); run++) {
-  let s = L.grid({ ...L.DEFAULTS, map: [], cols: [], rows: [], style: run % 4 === 3 ? 'tray' : 'boxes', radius: rnd(30), fillet: rnd(6), angle: rnd(16), wall: 1 + rnd(9) / 2, height: 20 + rnd(60), connectors: run % 2 ? 'flush' : 'top' }, 2 + rnd(4), 2 + rnd(4));
+  let s = L.grid({ ...L.DEFAULTS, map: [], cols: [], rows: [], style: run % 4 === 3 ? 'tray' : 'boxes', radius: rnd(30), fillet: rnd(6), angle: rnd(16), wall: 1 + rnd(9) / 2, height: 20 + rnd(60), connectors: run % 2 ? 'flush' : 'top', snap: [0, 0.3, 0.5][run % 3] }, 2 + rnd(4), 2 + rnd(4));
   for (let i = 0; i < 10; i++) {
     const id = 1 + rnd(Math.max(1, L.count(s))), ax = rnd(2) ? 'x' : 'y', R = () => rnd(s.rows.length), C = () => rnd(s.cols.length);
     s = [() => L.draw(s, R(), C(), R(), C()), () => L.halve(s, id, ax), () => L.corner(s, id, ['bl', 'br', 'fl', 'fr'][rnd(4)]),
@@ -26,6 +26,7 @@ for (let run = 0; run < (process.argv[2] ?? 400); run++) {
   }
   if (run % 3) s = L.heal(s);
   const t = L.toText(s); if (t) assert.deepEqual(L.fromText(s, t).map, s.map);
+  if (t) { const o = L.fromCode(L.toCode(s)); assert.equal(o.map, t.map); assert.equal(o.columns, t.columns); assert.equal(o.height, s.height); assert.equal(o.connectors, s.connectors); }
   let m; try { m = build(s, wasm); } catch (e) { console.log('run', run, JSON.stringify({ ...t, style: s.style, R: s.radius, a: s.angle, w: s.wall, H: s.height, f: s.fillet, cells: Math.min(...s.cols, ...s.rows) })); throw e; }
   if (run % 3 && !m.parts.length && L.count(s)) assert(m.limits === undefined && /narrowest/.test(m.error));
   for (const p of [...m.parts, ...m.links]) { closed(p.mesh); assert(p.cm3 > 0); meshes++; }

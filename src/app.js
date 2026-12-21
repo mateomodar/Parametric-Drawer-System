@@ -4,10 +4,11 @@ import { load as loadSolid } from './solid.js';
 import { stl, threeMF, zip } from './export.js';
 
 const $ = (id) => document.getElementById(id);
-const NUM = ['width', 'depth', 'height', 'clearance', 'wall', 'floor', 'radius', 'angle', 'fillet', 'gap', 'grip', 'play', 'bedW', 'bedD'];
+const NUM = ['width', 'depth', 'height', 'clearance', 'wall', 'floor', 'radius', 'angle', 'fillet', 'gap', 'grip', 'play', 'snap', 'bedW', 'bedD'];
 const SLIDE = ['height', 'wall', 'radius', 'angle'];
 const CONNECT = ['flush', 'top', 'off'];
 const KEY = 'drawer-organizer-v2';
+
 const mm = (n) => String(Math.round(n * 10) / 10);
 
 let state, model = { parts: [], links: [] }, groups = [], plates = [], view = null;
@@ -267,7 +268,8 @@ function fields() {
   for (const k of SLIDE) $(k + 'Slide').value = state[k];
   const t = L.toText(state);
   for (const k of ['map', 'columns', 'rows']) $(k).value = t ? t[k] : '';
-  $('codenote').textContent = t ? 'You can also edit them here and press Enter to load a layout.' : 'The text map has room for 62 boxes. This layout has more.';
+  $('code').value = L.toCode(state) ?? '';
+  $('codenote').textContent = t ? '' : 'The design code has room for 62 boxes. This layout has more.';
 }
 for (const k of NUM) $(k).addEventListener('change', () => {
   const v = $(k).value === '' ? state[k] : clamp(k, +$(k).value); $(k).value = v;
@@ -287,6 +289,10 @@ for (const k of SLIDE) {
 $('lift').onclick = () => { lift = !lift; $('lift').setAttribute('aria-pressed', lift); view?.show(); };
 for (const k of ['map', 'columns', 'rows']) $(k).addEventListener('change', () => {
   try { commit(L.fromText(state, { map: $('map').value, columns: $('columns').value, rows: $('rows').value })); }
+  catch (e) { $('codenote').textContent = e.message; }
+});
+$('code').addEventListener('change', () => {
+  try { const o = L.fromCode($('code').value); if (!o) throw Error('This is not a design code. It starts with DO1.'); commit(unpack({ ...state, ...o })); }
   catch (e) { $('codenote').textContent = e.message; }
 });
 document.addEventListener('click', async (e) => {
@@ -311,6 +317,7 @@ function results() {
   $('parts').replaceChildren(...groups.map((g) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
     a.textContent = g.title; b.textContent = `print ${g.parts.length}×`; li.append(a, b); return li; }));
   $('get3mf').disabled = $('getstl').disabled = !n || (!wasm && !noSolid);
+  $('saveset').disabled = !L.toText(state);
   $('lift').hidden = !m;
 }
 let host; // file saving inside Claude; a normal browser download everywhere else
@@ -329,6 +336,20 @@ $('get3mf').onclick = () => offer(async () => {
   if (plates.length === 1) { await save('drawer-organizer.3mf', await threeMF(plates[0], state)); return 'Saved. Open the 3MF in your slicer.'; }
   const files = []; for (const [i, p] of plates.entries()) files.push([`plate-${i + 1}.3mf`, await threeMF(p, state)]);
   await save('drawer-organizer-plates.zip', await zip(files)); return `Saved. The ZIP holds ${plates.length} 3MF files, one per plate.`;
+});
+// Settings file: only the settings, so it can be opened again later or shared
+$('saveset').onclick = () => offer(async () => {
+  const j = packState(state); if (!j) throw Error('This layout has more than 62 boxes and cannot be saved as a file.');
+  await save('drawer-organizer-settings.json', JSON.stringify({ app: 'drawer-organizer', version: 2, ...JSON.parse(j) }, null, 2));
+  return 'Saved. Open it later with Open settings.';
+});
+$('openset').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const j = JSON.parse(await file.text());
+    if (j.app !== 'drawer-organizer') throw Error();
+    commit(unpack(j)); $('said').textContent = `Loaded ${file.name}.`;
+  } catch { $('said').textContent = 'This file is not a drawer organizer settings file.'; }
 });
 $('getstl').onclick = () => offer(async () => {
   await save('drawer-organizer-stl.zip', await zip(groups.map((g) => [`${g.name} - print ${g.parts.length}x.stl`, stl(g)])));

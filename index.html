@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drawer organizer designer</title>
-<meta name="claude:search" content="A tool for designing a 3D printable drawer organizer. You enter the drawer size, add and split boxes on a plan from above, choose wall angle, corner radius and corner connectors, see the result in 3D and download 3MF or STL files. It also gives the text codes for the matching MakerWorld OpenSCAD model. Toolbox red header, plan on the left, 3D preview on the right.">
+<meta name="claude:search" content="A tool for designing a 3D printable drawer organizer. You enter the drawer size, add and split boxes on a plan from above, choose wall angle, corner radius and corner connectors, see the result in 3D and download 3MF or STL files. It also gives a design code for the matching MakerWorld OpenSCAD model. Toolbox red header, plan on the left, 3D preview on the right.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -46,6 +46,7 @@
     <label for="connectors">Type<select id="connectors"><option value="flush">Level with the rim</option><option value="top">On top of the rim</option><option value="off">None</option></select></label>
     <label for="grip">Clip depth<span><input id="grip" type="number" min="3" max="30" step="0.5"> mm</span></label>
     <label for="play">Clip play<span><input id="play" type="number" min="0" max="0.5" step="0.05"> mm</span></label>
+    <label for="snap">Snap bead<span><input id="snap" type="number" min="0" max="0.6" step="0.05"> mm</span></label>
     <label for="color2">Connector color<input id="color2" type="color"></label>
   </fieldset>
   <fieldset><legend>Details and printer</legend>
@@ -62,16 +63,21 @@
     <h2 id="sum"></h2>
     <p id="warn" role="status"></p>
     <div class="row"><button class="main" id="get3mf">Download 3MF</button><button id="getstl">Download STL files</button></div>
+    <div class="row"><button id="saveset">Save settings</button><label class="filebtn" for="openset">Open settings<input id="openset" type="file" accept=".json,application/json"></label></div>
     <p id="said" role="status"></p>
     <ul id="parts"></ul>
   </div>
   <div>
     <h2>Use it on MakerWorld</h2>
-    <p>Choose “Custom map” in the customizer, set the same drawer, box and connector values, then paste these three texts.</p>
+    <p>Copy this design code and paste it into the “Design code” field of the MakerWorld model. It holds the drawer, the layout, the boxes and the connectors.</p>
+    <label for="code">Design code<span><input id="code" spellcheck="false" autocomplete="off"><button type="button" class="main" data-copy="code">Copy</button></span></label>
+    <p>To load a saved design, paste its code here and press Enter.</p>
+    <details><summary>Edit the layout as text</summary>
     <label for="map">Map<span><input id="map" spellcheck="false" autocomplete="off"><button type="button" data-copy="map">Copy</button></span></label>
     <label for="columns">Columns<span><input id="columns" spellcheck="false" autocomplete="off"><button type="button" data-copy="columns">Copy</button></span></label>
     <label for="rows">Rows<span><input id="rows" spellcheck="false" autocomplete="off"><button type="button" data-copy="rows">Copy</button></span></label>
-    <p id="codenote">You can also edit them here and press Enter to load a layout.</p>
+    </details>
+    <p id="codenote"></p>
   </div>
 </section>
 <script type="module" src="src/app.js"></script>

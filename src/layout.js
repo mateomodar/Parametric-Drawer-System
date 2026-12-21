@@ -10,8 +10,8 @@ export const total = (v, n = v.length) => v.slice(0, n).reduce((a, b) => a + b, 
 
 export const DEFAULTS = {
   width: 376, depth: 301, height: 50, clearance: 1,
-  style: 'boxes', wall: 2, floor: 1.6, radius: 15, angle: 4, fillet: 3, gap: 0.5,
-  connectors: 'flush', grip: 8, play: 0.15,
+  style: 'boxes', wall: 2, floor: 1.6, radius: 15, angle: 4, fillet: 3, gap: 0,
+  connectors: 'flush', grip: 8, play: 0.15, snap: 0.3,
   bedW: 256, bedD: 256, color: '#D9DADC', color2: '#3A3D42',
 };
 
@@ -81,25 +81,22 @@ function cut(s, axis, i, at) {
 // Make sure a grid line runs through the middle of a box; returns the index after that line
 function middle(s, id, axis) {
   const e = extent(s, id), v = axis === 'x' ? s.cols : s.rows;
-  const a = total(v, axis === 'x' ? e.x0 : e.y0), b = total(v, (axis === 'x' ? e.x1 : e.y1) + 1), mid = (a + b) / 2;
-  if (b - a < 2 * MIN) return -1;
-  let p = 0;
-  for (let i = 0; i < v.length; i++) {
-    if (Math.abs(p - mid) < SNAP) return i;
-    if (mid < p + v[i] - SNAP + 1e-9) { cut(s, axis, i, mid - p); return i + 1; }
-    p += v[i];
-  }
-  return -1;
+  const a = total(v, axis === 'x' ? e.x0 : e.y0), b = total(v, (axis === 'x' ? e.x1 : e.y1) + 1);
+  return b - a < 2 * MIN ? -1 : lineAt(s, axis, (a + b) / 2);
 }
-// Positions in mm: a grid line at `at`, added if there is none yet. Returns its index.
+// A grid line exactly at `at` mm; returns its index. Old lines closer than SNAP move onto it,
+// so the new boxes get exactly equal sizes and the neighbours stay lined up with them.
 function lineAt(s, axis, at) {
-  const v = axis === 'x' ? s.cols : s.rows; let p = 0;
-  for (let i = 0; i < v.length; i++) {
-    if (Math.abs(p - at) < SNAP) return i;
-    if (at < p + v[i] - SNAP + 1e-9) { cut(s, axis, i, at - p); return i + 1; }
-    p += v[i];
+  const v = axis === 'x' ? s.cols : s.rows, drop = axis === 'x' ? (i) => s.map.forEach((r) => r.splice(i, 1)) : (i) => s.map.splice(i, 1);
+  let p = 0, i = v.length;
+  for (let k = 0; k < v.length; k++) {
+    if (Math.abs(p - at) < 0.05) { i = k; break; }
+    if (at < p + v[k] - 0.05) { cut(s, axis, k, at - p); i = k + 1; break; }
+    p += v[k];
   }
-  return v.length;
+  if (i - 1 > 0 && v[i - 1] < SNAP) { v[i - 2] += v[i - 1]; v.splice(i - 1, 1); drop(i - 1); i--; } // old line just before
+  if (i > 0 && i < v.length - 1 && v[i] < SNAP) { v[i + 1] += v[i]; v.splice(i, 1); drop(i); } // old line just after
+  return i;
 }
 // Merge slivers: a column or row under 3 mm goes to its neighbour
 export function heal(s0) {
@@ -227,12 +224,28 @@ export function fromText(s0, t) {
 export const PRESETS = [
   ['Desk drawer', 'AAEGJ/BBEGJ/CCFHK/DDFIL', '', ''],
   // a fifth entry sets the drawer and box values as well
-  ['Luna', 'AAABCD/AAABCC/EFGHIJ/EFGHKL', '79,79,80.8,120.1,120.1,120.1', '1,1,1,1', {
-    width: 600, depth: 470, height: 75, clearance: 1, style: 'boxes', wall: 2, floor: 1.6, radius: 15, angle: 4, fillet: 3, gap: 0.5,
-    connectors: 'flush', grip: 8, play: 0.15, bedW: 256, bedD: 256, color: '#000000', color2: '#3A3D42' }],
+  ['Luna', 'AAABCD/AAABCC/EFGHIJ/EFGHKL', '79.6,79.6,79.6,*,*,*', '1,1,1,1', {
+    width: 600, depth: 470, height: 75, clearance: 1, style: 'boxes', wall: 2, floor: 1.6, radius: 15, angle: 4, fillet: 3, gap: 0,
+    connectors: 'flush', grip: 8, play: 0.15, snap: 0.3, bedW: 256, bedD: 256, color: '#000000', color2: '#3A3D42' }],
   ['Mixed sizes with an L', 'ABDDE/ACDDE/FFGGH/FIGGH/JJKLH/JJKLH', '100,100,50,50,100', '50,50,50,50,50,50'],
   ['Even grid', 'ABCD/EFGH/IJKL', '', ''],
   ['Cutlery', 'ABCDE/ABCDE/FFFFE', '1,1,1,1,1.2', '1,1.6,1'],
   ['Small parts', 'ABCDEF/GHIJKL/MMNNOO/PPPQQQ', '', '1,1,1,1.4'],
   ['Pens and papers', 'AAAB/CDDB/CDDE/FFGE', '1,1,1,1.2', '0.7,1,1,0.8'],
 ];
+
+// One text with the whole design, for the single field in the MakerWorld model (see makerworld/parts/logic.scad.part)
+const FIELDS = ['width', 'depth', 'clearance', 'height', 'wall', 'radius', 'angle', 'floor', 'fillet', 'gap'];
+const TYPES = ['off', 'flush', 'top'];
+export function toCode(s) {
+  const t = toText(s); if (!t) return null;
+  return ['DO2', ...FIELDS.map((k) => r2(s[k])), TYPES.indexOf(s.connectors), r2(s.grip), r2(s.play), s.style === 'tray' ? 'T' : 'L',
+    t.map.replaceAll('/', '-'), t.columns.replaceAll(',', '-'), t.rows.replaceAll(',', '-'), r2(s.snap)].join('_');
+}
+export function fromCode(code) {
+  const k = String(code).trim().split('_');
+  if (!(k.length === 18 && k[0] === 'DO1') && !(k.length === 19 && k[0] === 'DO2')) return null;
+  const o = { map: k[15].replaceAll('-', '/'), columns: k[16].replaceAll('-', ','), rows: k[17].replaceAll('-', ',') };
+  FIELDS.forEach((f, i) => { o[f] = Number(k[i + 1]); });
+  return { ...o, connectors: TYPES[k[11]] ?? 'flush', grip: Number(k[12]), play: Number(k[13]), style: k[14] === 'T' ? 'tray' : 'boxes', ...(k[18] !== undefined && { snap: Number(k[18]) }) };
+}
