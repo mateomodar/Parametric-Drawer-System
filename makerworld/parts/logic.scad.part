@@ -250,8 +250,32 @@ module connector(k) {
 module all_connectors() for (j = joints) translate([X[j[0]], YUP[j[1]], 0]) rotate(90 * j[3]) connector(j[2]);
 
 // ---------- Boxes ----------
+// ---------- Box numbers ----------
+// Boxes with the same size, number of corners and connector seats get the same number
+function cells_of(id) = [for (r = [0 : NR - 1], c = [0 : NC - 1]) if (GRID[r][c] == id) [X[c], YUP[NR - 1 - r], X[c + 1] - X[c], YUP[NR - r] - YUP[NR - 1 - r]]];
+function biggest(v, i = 0, b = undef) = i >= len(v) ? b : biggest(v, i + 1, b == undef || v[i][2] * v[i][3] > b[2] * b[3] ? v[i] : b);
+// where the number goes: the middle of a rectangular box, or of the largest square of other shapes
+function spot(id) = let (v = cells_of(id), x0 = min([for (c = v) c[0]]), y0 = min([for (c = v) c[1]]),
+    x1 = max([for (c = v) c[0] + c[2]]), y1 = max([for (c = v) c[1] + c[3]]),
+    full = abs((x1 - x0) * (y1 - y0) - sum([for (c = v) c[2] * c[3]], len(v))) < 0.01)
+    full ? [x0, y0, x1 - x0, y1 - y0] : biggest(v);
+function signature(i) = let (b = bounds[i], ls = loops(GRID, boxes[i]))
+    [round(min(b[2], b[3]) * 10), round(max(b[2], b[3]) * 10), len([for (l = ls, p = l) 1]), len(features(boxes[i]))];
+function number(i) = search([signatures[i]], kinds)[0] + 1;
+// Seven-segment digits, cut 0.2 mm into the underside, mirrored so they read right from below
+SEGMENTS = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
+function bar(k, w, h, t) = k == "a" ? [0, h - t, w, t] : k == "b" ? [w - t, h / 2, t, h / 2] : k == "c" ? [w - t, 0, t, h / 2]
+    : k == "d" ? [0, 0, w, t] : k == "e" ? [0, 0, t, h / 2] : k == "f" ? [0, h / 2, t, h / 2] : [0, (h - t) / 2, w, t];
+module digits(n, h, depth) {
+    s = str(n); w = h * 0.55; t = h * 0.15; g = h * 0.22; width = len(s) * (w + g) - g;
+    translate([-width / 2, -h / 2]) for (i = [0 : len(s) - 1], k = SEGMENTS[ord(s[i]) - 48]) let (b = bar(k, w, h, t))
+        translate([i * (w + g) + b[0], b[1], 0]) cube([b[2] + 0.01, b[3] + 0.01, depth]);
+}
+module engraving(i) let (c = spot(boxes[i]), h = min(16, (min(c[2], c[3]) - 2 * lean - 2 * RB) * 0.5))
+    if (h >= 4) translate([c[0] + c[2] / 2, c[1] + c[3] / 2, -1]) mirror([1, 0, 0]) digits(number(i), h, 1.2);
 module box(id, paint = box_color) color(paint) difference() {
     body(GRID, id, X, YUP, [[0, 0, 0], [H, 0, 0]]);
+    engraving(search([id], boxes)[0]);
     opening(id);
     seats(id);
     groove(id);
@@ -283,6 +307,9 @@ function pack(v, i = 0, p = 0, x = 0, y = 0, h = 0, acc = []) =
         px = wrap || next ? 0 : x, py = next ? 0 : y1, pp = next ? p + 1 : p)
     pack(v, i + 1, pp, px + w + SP, py, wrap || next ? d : max(h, d),
          concat(acc, [[v[i], pp, px, py]]));
+// box numbers (needs bounds, so it comes here)
+signatures = tray_mode ? [] : [for (i = [0 : 1 : len(boxes) - 1]) signature(i)];
+kinds = unique(signatures);
 packed = tray_mode ? [] : pack(by_depth([for (i = [0 : 1 : len(boxes) - 1]) i]));
 box_plates = tray_mode ? 1 : max([for (q = packed) q[1]]) + 1;
 // connectors go on their own plates, upside down so nothing hangs in the air
@@ -343,7 +370,13 @@ module assembled() {
     if (testing) test_assembled();
     else {
         if (tray_mode) tray(tray_big ? "#E02020" : box_color);
-        else { for (id = boxes) box(id, has(too_big, id) ? "#E02020" : box_color); all_connectors(); }
+        else {
+            for (id = boxes) box(id, has(too_big, id) ? "#E02020" : box_color);
+            all_connectors();
+            // box numbers floating above the boxes, in the preview only
+            for (i = [0 : 1 : len(boxes) - 1]) let (c = spot(boxes[i]))
+                color("#1B1C1E") translate([c[0] + c[2] / 2, c[1] + c[3] / 2, H + 4]) digits(number(i), min(20, min(c[2], c[3]) * 0.35), 1);
+        }
         // notes lie in front of the drawer, in the preview only
         for (i = [0 : 1 : len(notes) - 1]) color("#E02020") translate([0, -(i + 1.6) * drawer_width_ / 22, 0])
             linear_extrude(1) text(notes[i], size = drawer_width_ / 36);

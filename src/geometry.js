@@ -304,6 +304,12 @@ function make(s, wasm) {
       parts.push({ id, mesh: m, rect: loops.length === 1 && loops[0].length === 4,
         key: shapeKey(loops.flat().map((p) => [X[p.x], Y[p.y]]), seats.map(([x, y]) => [X[x], Y[y]])) });
     }
+    // Numbers: the same box shape has the same number, counted from the back left
+    const numbers = new Map();
+    for (const p of parts) {
+      p.number = numbers.get(p.key) ?? numbers.size + 1; numbers.set(p.key, p.number);
+      if (wasm) p.mesh = engrave(wasm, p.mesh, p.number, labelSpot(s, p.id, X, Y), L);
+    }
   }
   const made = {};
   for (const j of joints) {
@@ -316,6 +322,36 @@ function make(s, wasm) {
     p.x = x0; p.y = y0; p.w = x1 - x0; p.d = y1 - y0; p.cm3 = volume(p.mesh) / 1000;
   }
   return { parts, links, limits: L, missed: joints.missed ?? 0 };
+}
+// Middle of the largest rectangle of squares of a box, and its size: where the number goes
+export function labelSpot(s, id, X, Y) {
+  const nr = s.rows.length, nc = s.cols.length, of = (r, c) => s.map[r]?.[c] === id, yAt = (r) => Y[nr - r];
+  let best = null;
+  for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) if (of(r, c)) {
+    let c1 = c; while (of(r, c1 + 1)) c1++;
+    let r1 = r; const full = (q) => { for (let i = c; i <= c1; i++) if (!of(q, i)) return false; return true; };
+    while (full(r1 + 1)) r1++;
+    const w = X[c1 + 1] - X[c], d = yAt(r) - yAt(r1 + 1);
+    if (!best || w * d > best.w * best.d) best = { x: X[c] + w / 2, y: yAt(r1 + 1) + d / 2, w, d };
+  }
+  return best;
+}
+// Seven-segment digits: simple shapes that print cleanly as an engraving
+const SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+export function digits(n, h) {
+  const w = h * 0.55, t = h * 0.15, gap = h * 0.22, out = [], text = String(n);
+  const bar = { a: [0, h - t, w, t], b: [w - t, h / 2, t, h / 2], c: [w - t, 0, t, h / 2], d: [0, 0, w, t], e: [0, 0, t, h / 2], f: [0, h / 2, t, h / 2], g: [0, (h - t) / 2, w, t] };
+  [...text].forEach((ch, i) => { for (const k of SEGMENTS[+ch]) { const [x, y, a, b] = bar[k]; out.push([x + i * (w + gap), y, a, b]); } });
+  return { rects: out, width: text.length * (w + gap) - gap, height: h };
+}
+// The number, cut 0.2 mm into the underside. Mirrored, so it reads right when the box is turned over.
+const ENGRAVE = 0.2;
+function engrave(wasm, mesh, n, spot, L) {
+  const { Manifold } = wasm, room = Math.min(spot.w, spot.d) - 2 * L.slope * L.H - 2 * L.Rb;
+  const h = Math.min(16, room * 0.5); if (!spot || h < 4) return mesh;
+  const g = digits(n, h);
+  const cut = keep(Manifold.union(g.rects.map(([x, y, a, b]) => keep(keep(Manifold.cube([a + 0.01, b + 0.01, ENGRAVE + 1])).translate([spot.x + g.width / 2 - x - a, spot.y - h / 2 + y, -1])))));
+  return toMesh(keep(toSolid(wasm, mesh).subtract(cut)));
 }
 // Connectors print upside down, flat side on the bed
 function flip(m) {

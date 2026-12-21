@@ -101,6 +101,7 @@ With a wall angle, both sides of the connector's slot follow the slant, so the s
 
 - **3MF:** one file per print plate. If there are several plates, you get a ZIP, so unzip it first. Connectors have a plate of their own, so you can print them in another color.
 - **STL:** a ZIP with one file per different part. The file name says how often to print it.
+- **Box numbers:** every box has its number on the plan, in the parts list and in the file names, and it is engraved 0.2 mm deep in its underside. Boxes with the same number are the same part and can go in any place with that number. Both downloads also hold `layout.png`, a picture of the plan with the numbers and sizes.
 - **Save settings** downloads a small file (`drawer-organizer-settings.json`) with all settings and the layout, but no 3D data. **Open settings** loads it again, on any computer.
 - **Rim variants** are boxes of the same size with a connector against one of their straight sides. Keep them apart when printing. All other boxes of the same size are the same part, because every outside corner gets a seat and a groove, whether a connector goes there or not.
 

@@ -50,8 +50,9 @@ function update() {
   groups = group([...model.parts, ...model.links]);
   let n = 0; const seen = {}, twins = {};
   groups.forEach((g) => {
-    g.title = g.link ? `Connector, ${KINDS[g.kind] ?? 'other corner'}` : `${mm(g.w)} × ${mm(g.d)} × ${mm(state.height)} mm${g.rect ? '' : ', L or other shape'}`;
-    g.name = g.link ? g.title.replace(',', '') : state.style === 'tray' ? `Tray ${mm(g.w)}x${mm(g.d)}` : `Box ${++n} ${mm(g.w)}x${mm(g.d)}${g.rect ? '' : ' shaped'}`;
+    const no = g.parts[0].number;
+    g.title = g.link ? `Connector, ${KINDS[g.kind] ?? 'other corner'}` : `${no ? `Box ${no}: ` : ''}${mm(g.w)} × ${mm(g.d)} × ${mm(state.height)} mm${g.rect ? '' : ', L or other shape'}`;
+    g.name = g.link ? g.title.replace(',', '') : state.style === 'tray' ? `Tray ${mm(g.w)}x${mm(g.d)}` : `Box ${no ?? ++n} ${mm(g.w)}x${mm(g.d)}${g.rect ? '' : ' shaped'}`;
     const size = [g.w, g.d].map(mm).sort().join(); g.twin = size; if (!g.link) seen[size] = (seen[size] || 0) + 1;
   });
   for (const g of groups) if (!g.link && seen[g.twin] > 1) g.title += `, rim variant ${(twins[g.twin] = (twins[g.twin] || 0) + 1)}`;
@@ -86,9 +87,14 @@ function plan(live) {
       if (!best || a > best.a) best = { a, w, h, x: px[c] + w / 2, y: py[r] + h / 2 };
     }
     const w = mm(X[e.x1 + 1] - X[e.x0]), d = mm(Y[e.y1 + 1] - Y[e.y0]), on = cut ? cut.ids.includes(b) : sel?.box === b;
+    const no = live ? null : model.parts.find((p) => p.id === b)?.number;
     const t = `${w} × ${d}`, one = best.w > t.length * 7.2 + 8 && best.h > 18, two = !one && best.w > (d.length + 2) * 7.2 + 4 && best.h > 36, turn = !one && !two && best.h > t.length * 7.2 + 8 && best.w > 18;
-    const label = one ? `<text x="${best.x}" y="${best.y}">${t}</text>` : two ? `<text x="${best.x}" y="${best.y - 9}">${w}</text><text x="${best.x}" y="${best.y + 9}">× ${d}</text>`
+    const sizeLabel = one ? `<text x="${best.x}" y="${best.y}">${t}</text>` : two ? `<text x="${best.x}" y="${best.y - 9}">${w}</text><text x="${best.x}" y="${best.y + 9}">× ${d}</text>`
       : turn ? `<text transform="translate(${best.x} ${best.y}) rotate(-90)">${t}</text>` : '';
+    // the box number, above the size where there is room
+    const label = !no ? sizeLabel : best.h > 62 && one ? `<text class="no" x="${best.x}" y="${best.y - 13}">${no}</text><text x="${best.x}" y="${best.y + 13}">${t}</text>`
+      : best.h > 76 && two ? `<text class="no" x="${best.x}" y="${best.y - 22}">${no}</text><text x="${best.x}" y="${best.y + 2}">${w}</text><text x="${best.x}" y="${best.y + 20}">× ${d}</text>`
+      : `<text class="no" x="${best.x}" y="${best.y}">${no}</text>`;
     g.push(`<g class="${on ? 'on' : ''} ${big.has(b) || big.has(0) ? 'big' : ''}" data-box="${b}" tabindex="0" role="button" aria-pressed="${on}" aria-label="Box ${t} mm"><path class="face" fill-rule="evenodd" d="${loops}"/>${label}</g>`);
   }
   s.map.forEach((row, r) => row.forEach((v, c) => {
@@ -332,10 +338,45 @@ async function offer(make) {
   try { $('said').textContent = await make(); }
   catch (e) { $('said').textContent = e?.code === 'declined' ? 'Download cancelled.' : e?.message || 'The download did not work.'; }
 }
+// Picture of the plan with numbers and sizes, added to every download
+async function picture() {
+  const s = state, W = 1600, pad = 60, list = groups, rows = list.length;
+  const aw = L.total(s.cols), ad = L.total(s.rows), k = Math.min((W - 2 * pad) / aw, 1100 / ad);
+  const top = 150, H = top + ad * k + 90 + rows * 34 + 40;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const font = (w, px) => `${w} ${px}px Barlow, "Segoe UI", Arial, sans-serif`;
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#1b1c1e'; c.textBaseline = 'middle';
+  c.font = font(600, 40); c.fillText('Drawer organizer', pad, 50);
+  c.font = font(500, 24); c.fillStyle = '#5b5e63';
+  c.fillText(`Drawer ${mm(s.width)} × ${mm(s.depth)} mm · height ${mm(s.height)} mm · wall ${mm(s.wall)} mm · corner radius ${mm(s.radius)} mm · wall angle ${mm(s.angle)}° · clip play ${Math.round(s.play * 100) / 100} mm`, pad, 98);
+  const X = [0], Y = [0]; s.cols.forEach((v) => X.push(X.at(-1) + v)); s.rows.forEach((v) => Y.push(Y.at(-1) + v));
+  const x0 = (W - aw * k) / 2, px = X.map((v) => x0 + v * k), py = Y.map((v) => top + v * k);
+  c.strokeStyle = '#8a8f96'; c.lineWidth = 4; c.strokeRect(px[0] - 6, py[0] - 6, aw * k + 12, ad * k + 12);
+  c.fillStyle = '#b92a1d'; c.fillRect(px[0] - 8, py.at(-1) + 10, aw * k + 16, 30);
+  c.fillStyle = '#fff'; c.font = font(600, 20); c.textAlign = 'center'; c.fillText('Front of the drawer', px[0] + (aw * k) / 2, py.at(-1) + 26);
+  for (const p of model.parts) {
+    const b = p.id || 1, path = new Path2D(outline(s, b, px, py, Math.max(0, (model.limits?.R ?? s.radius) * k)));
+    c.fillStyle = '#eceef0'; c.fill(path, 'evenodd'); c.strokeStyle = '#1b1c1e'; c.lineWidth = 2; c.stroke(path);
+    if (!p.id) continue;
+    const e = L.extent(s, b), spot = (() => { let best = null; for (let r = e.y0; r <= e.y1; r++) for (let q = e.x0; q <= e.x1; q++) if (s.map[r][q] === b) {
+      let q1 = q; while (s.map[r][q1 + 1] === b) q1++; let r1 = r; const full = (z) => { for (let i = q; i <= q1; i++) if (s.map[z]?.[i] !== b) return false; return true; }; while (full(r1 + 1)) r1++;
+      const w = px[q1 + 1] - px[q], h = py[r1 + 1] - py[r]; if (!best || w * h > best.w * best.h) best = { x: px[q] + w / 2, y: py[r] + h / 2, w, h }; } return best; })();
+    const size = `${mm(X[e.x1 + 1] - X[e.x0])} × ${mm(Y[e.y1 + 1] - Y[e.y0])}`;
+    const big = Math.max(16, Math.min(56, spot.h * 0.4, spot.w * 0.45));
+    c.fillStyle = '#1b1c1e'; c.font = font(600, big); c.fillText(String(p.number), spot.x, spot.y - (spot.h > big * 2 ? big * 0.35 : 0));
+    if (spot.h > big * 2) { c.font = font(500, Math.max(13, Math.min(22, spot.w / 9))); c.fillText(size, spot.x, spot.y + big * 0.55); }
+  }
+  for (const j of model.links) { c.fillStyle = '#b92a1d'; c.beginPath(); c.arc(px[j.x], py[s.rows.length - j.y], 6, 0, 7); c.fill(); }
+  c.textAlign = 'left'; c.font = font(600, 26); c.fillStyle = '#1b1c1e'; let y = py.at(-1) + 90;
+  c.fillText('Parts', pad, y); c.font = font(500, 22); y += 40;
+  for (const g of list) { c.fillText(g.title, pad, y); c.textAlign = 'right'; c.fillText(`print ${g.parts.length}×`, W - pad, y); c.textAlign = 'left'; y += 34; }
+  const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
 $('get3mf').onclick = () => offer(async () => {
-  if (plates.length === 1) { await save('drawer-organizer.3mf', await threeMF(plates[0], state)); return 'Saved. Open the 3MF in your slicer.'; }
   const files = []; for (const [i, p] of plates.entries()) files.push([`plate-${i + 1}.3mf`, await threeMF(p, state)]);
-  await save('drawer-organizer-plates.zip', await zip(files)); return `Saved. The ZIP holds ${plates.length} 3MF files, one per plate.`;
+  files.push(['layout.png', await picture()]);
+  await save('drawer-organizer-3mf.zip', await zip(files)); return `Saved. The ZIP holds ${plates.length} 3MF ${plates.length === 1 ? 'file' : 'files'}, one per plate, and layout.png with the numbered plan.`;
 });
 // Settings file: only the settings, so it can be opened again later or shared
 $('saveset').onclick = () => offer(async () => {
@@ -352,8 +393,8 @@ $('openset').addEventListener('change', async (e) => {
   } catch { $('said').textContent = 'This file is not a drawer organizer settings file.'; }
 });
 $('getstl').onclick = () => offer(async () => {
-  await save('drawer-organizer-stl.zip', await zip(groups.map((g) => [`${g.name} - print ${g.parts.length}x.stl`, stl(g)])));
-  return 'Saved. Each file name says how often to print it.';
+  await save('drawer-organizer-stl.zip', await zip([...groups.map((g) => [`${g.name} - print ${g.parts.length}x.stl`, stl(g)]), ['layout.png', await picture()]]));
+  return 'Saved. Each file name says the box number and how often to print it. layout.png shows where each box goes.';
 });
 
 // ---------- Start ----------

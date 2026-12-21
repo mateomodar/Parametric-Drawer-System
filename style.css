@@ -54,3 +54,4 @@ fieldset{border:0;padding:0;margin:0}legend{margin-bottom:8px}
 @media(min-width:641px){#bar{min-height:120px;align-content:center}} /* same height for every tool, so the plan never jumps */
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}details label{display:block;margin-bottom:10px}#codenote:empty{display:none}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.filebtn:hover{border-color:var(--ink)}.filebtn:focus-within{outline:3px solid var(--pick);outline-offset:2px}.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+#plan text.no{font-size:20px;font-weight:600}
